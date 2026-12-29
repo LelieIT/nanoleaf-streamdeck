@@ -1,0 +1,5 @@
+node_modules/
+test/out/
+dist/
+com.nanoleafusb.strips.sdPlugin/bin/
+com.nanoleafusb.strips.sdPlugin/logs/

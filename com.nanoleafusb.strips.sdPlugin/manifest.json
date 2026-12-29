@@ -1,0 +1,116 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "Name": "Nanoleaf USB-strips",
+  "UUID": "com.nanoleafusb.strips",
+  "Version": "1.2.0.0",
+  "Author": "Eigen plugin",
+  "Description": "Bedien een of meer Nanoleaf PC Screen Mirror Lightstrips via USB: aan/uit, helderheid, kleur en schermspiegeling.",
+  "Category": "Nanoleaf USB-strips",
+  "CategoryIcon": "imgs/category",
+  "Icon": "imgs/plugin",
+  "CodePath": "bin/plugin.js",
+  "SDKVersion": 3,
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Nodejs": {
+    "Version": "24"
+  },
+  "Actions": [
+    {
+      "UUID": "com.nanoleafusb.strips.power",
+      "Name": "Aan/uit",
+      "Tooltip": "Zet een of beide strips aan of uit",
+      "Icon": "imgs/power",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/settings.html",
+      "States": [
+        {
+          "Image": "imgs/power-key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.nanoleafusb.strips.brightness",
+      "Name": "Helderheid",
+      "Tooltip": "Lichter, donkerder of een vaste stand",
+      "Icon": "imgs/brightness",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/settings.html",
+      "States": [
+        {
+          "Image": "imgs/brightness-key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.nanoleafusb.strips.color",
+      "Name": "Kleur",
+      "Tooltip": "Zet een vaste kleur; nogmaals drukken laat hem los",
+      "Icon": "imgs/color",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/settings.html",
+      "States": [
+        {
+          "Image": "imgs/color-key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.nanoleafusb.strips.mirror",
+      "Name": "Schermspiegeling",
+      "Tooltip": "Start of stop spiegelen in de Nanoleaf Desktop-app",
+      "Icon": "imgs/mirror",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/settings.html",
+      "States": [
+        {
+          "Image": "imgs/mirror-key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.nanoleafusb.strips.dial",
+      "Name": "Helderheid (draaiknop)",
+      "Tooltip": "Draaien, indrukken en tikken",
+      "Icon": "imgs/dial",
+      "Controllers": [
+        "Encoder"
+      ],
+      "PropertyInspectorPath": "ui/settings.html",
+      "States": [
+        {
+          "Image": "imgs/dial-key",
+          "ShowTitle": false
+        }
+      ],
+      "Encoder": {
+        "layout": "layouts/strips.json",
+        "Icon": "imgs/dial",
+        "TriggerDescription": {
+          "Rotate": "Helderheid",
+          "Push": "Aan/uit",
+          "Touch": "Beide / strip 1 / strip 2"
+        }
+      }
+    }
+  ]
+}

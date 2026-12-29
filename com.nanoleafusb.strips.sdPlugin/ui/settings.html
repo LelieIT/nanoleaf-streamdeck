@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><title>Instellingen</title>
+<style>
+body{margin:0;padding:10px 14px;background:#2d2d2d;color:#d8d8d8;font:12px "Segoe UI",sans-serif}
+.row{display:flex;align-items:center;margin-bottom:8px;gap:8px}
+.row label{width:95px;flex:none;text-align:right}
+select,input,button{flex:1;min-width:0;background:#3d3d3d;color:#eee;border:1px solid #555;border-radius:3px;padding:5px;font:inherit}
+input[type=color]{padding:1px;height:28px}
+p{margin:8px 0;color:#aaa;line-height:1.4}
+[hidden]{display:none!important}
+</style></head><body>
+<div class="row" data-for="power brightness color dial"><label for="target">Strip</label><select id="target"></select></div>
+<div class="row" data-for="power"><label for="pmode">Actie</label><select id="pmode" data-key="mode"><option value="toggle">Wisselen</option><option value="on">Aan</option><option value="off">Uit</option></select></div>
+<div class="row" data-for="brightness"><label for="bmode">Actie</label><select id="bmode" data-key="mode"><option value="up">Lichter</option><option value="down">Donkerder</option><option value="set">Vaste stand</option></select></div>
+<div class="row" data-for="brightness"><label for="value">Procent</label><input id="value" type="number" min="1" max="100"></div>
+<div class="row" data-for="dial"><label for="step">Stap (%)</label><input id="step" type="number" min="1" max="25"></div>
+<div class="row" data-for="color"><label for="color">Kleur</label><input id="color" type="color"></div>
+<div class="row" data-for="mirror"><label for="mmode">Modus</label><select id="mmode" data-key="mode"><option>4D</option><option>Tranquility</option><option>Flow</option><option>Chameleon</option></select></div>
+<p data-for="mirror">Nanoleaf Desktop moet openstaan, met de MCP-server aan. Spiegelen geldt voor alle strips die je in die app hebt gekozen.</p>
+<p data-for="color">Nogmaals drukken laat de kleur los. Een vaste kleur werkt alleen als de Nanoleaf-app dicht is.</p>
+<div data-for="power brightness color dial"><p id="found"></p>
+<div class="row" id="tools"></div></div>
+<script>
+const DEFAULTS={power:{target:'all',mode:'toggle'},brightness:{target:'all',mode:'up',value:10},color:{target:'all',color:'#ff9a3c'},mirror:{mode:'4D'},dial:{target:'all',step:2}};
+let ws,uuid,action,kind,settings={};
+const $=id=>document.getElementById(id);
+const key=el=>el.dataset.key||el.id;
+const fields=()=>[...document.querySelectorAll('.row:not([hidden]) select,.row:not([hidden]) input')];
+const send=payload=>ws.send(JSON.stringify({event:'sendToPlugin',action,context:uuid,payload}));
+function targets(list){
+  const n=Math.max(2,list.length);
+  $('target').replaceChildren(new Option('Beide / alle','all'),...Array.from({length:n},(_,i)=>new Option('Strip '+(i+1),String(i+1))));
+  $('target').value=settings.target||'all';
+}
+function show(){fields().forEach(el=>{if(settings[key(el)]!==undefined)el.value=settings[key(el)]})}
+function button(text,payload){const b=document.createElement('button');b.textContent=text;b.onclick=()=>send(payload);return b}
+function found({strips:list,busy,app}){
+  targets(list);
+  const on=list.filter(s=>s.online);
+  $('found').textContent=on.length?'Gevonden: '+on.map(s=>'strip '+s.number).join(' en ')+(app?' (via de Nanoleaf-app)':' (via USB)'):busy?'De Nanoleaf-app stuurt de strips nu aan. Zet in die app de MCP-server aan, of sluit de app helemaal af (ook bij de klok).':'Geen strip gevonden. Controleer de USB-kabel.';
+  $('tools').replaceChildren(...on.map(s=>button('Knipper '+s.number,{identify:s.number})),...(list.length>1?[button('Wissel 1 en 2',{swap:true})]:[]));
+}
+document.addEventListener('change',e=>{
+  let v=e.target.value;
+  if(e.target.type==='number'){v=Math.min(e.target.max,Math.max(e.target.min,Math.round(Number(v))||1));e.target.value=v}
+  settings[key(e.target)]=v;
+  ws.send(JSON.stringify({event:'setSettings',action,context:uuid,payload:settings}));
+});
+window.connectElgatoStreamDeckSocket=(port,id,register,info,actionInfo)=>{
+  const a=JSON.parse(actionInfo);uuid=id;action=a.action;kind=action.split('.').pop();
+  settings={...DEFAULTS[kind],...a.payload.settings};
+  document.querySelectorAll('[data-for]').forEach(el=>el.hidden=!el.dataset.for.split(' ').includes(kind));
+  targets([]);show();
+  ws=new WebSocket('ws://127.0.0.1:'+port);
+  ws.onopen=()=>ws.send(JSON.stringify({event:register,uuid}));
+  ws.onmessage=m=>{const d=JSON.parse(m.data);
+    if(d.event==='sendToPropertyInspector'&&d.payload.strips)found(d.payload);
+    if(d.event==='didReceiveSettings'){settings={...DEFAULTS[kind],...d.payload.settings};show()}};
+};
+</script></body></html>
