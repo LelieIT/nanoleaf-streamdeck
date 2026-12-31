@@ -1,11 +1,23 @@
-# Nanoleaf USB-strips voor Stream Deck
+# Nanoleaf voor Stream Deck
 
-Stream Deck-plugin voor een of meer Nanoleaf PC Screen Mirror Lightstrips (NL82K2) op Windows.
+Stream Deck-plugin voor een of meer Nanoleaf PC Screen Mirror Lightstrips (NL82K2) en Nanoleaf Lines, op Windows.
 Vereist Stream Deck 7.1 of nieuwer.
 
 Acties: aan/uit, helderheid, kleur, schermspiegeling en een draaiknop voor de Stream Deck +.
 
-## Route
+De Lines hebben eigen acties: aan/uit, helderheid, kleur, scène en een draaiknop.
+
+## Lines koppelen
+
+De Lines werken via wifi met hun lokale API (poort 16021), los van de Nanoleaf Desktop-app.
+
+1. Houd de aan/uit-knop op de Lines 5 tot 7 seconden vast tot het lampje knippert.
+2. Klik binnen 30 seconden op **Koppelen** in de instellingen van een Lines-actie.
+
+Wordt de lamp niet gevonden, vul dan het IP-adres in. De sleutel staat in de instellingen van de
+plugin op deze pc. Krijgt de lamp later een ander adres, dan zoekt de plugin hem zelf weer op.
+
+## Route van de strips
 
 - Nanoleaf Desktop open met MCP-server aan: opdrachten gaan via de app (`127.0.0.1:15765`).
 - App dicht: rechtstreeks via USB.
@@ -30,6 +42,7 @@ Playwright nodig; `node scripts/build.mjs` bouwt alleen de code. De tests gebrui
 
 - `src/protocol.js`: USB-berichten
 - `src/strips.js`: strips, nummering en beide routes
+- `src/lines.js`: Lines via wifi, zoeken en koppelen
 - `src/desktop.js`: verbinding met Nanoleaf Desktop
 - `src/render.js`: knoppen en schermpje
 - `src/plugin.js`: acties in Stream Deck

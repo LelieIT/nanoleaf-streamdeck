@@ -2,6 +2,7 @@ import streamDeck, { SingletonAction } from '@elgato/streamdeck';
 import hid from './hid.js';
 import { Desktop } from './desktop.js';
 import * as render from './render.js';
+import { Lines } from './lines.js';
 import { Strips, appSource, usbSource } from './strips.js';
 
 const ID = 'com.nanoleafusb.strips';
@@ -12,6 +13,7 @@ let strips; // de route die nu geldt: via de app of via USB
 let routes;
 const desktop = new Desktop(process.env.NANOLEAF_MCP_URL);
 let mirroring = null;
+let lines;
 const shown = new Map(); // zichtbare knoppen: id -> { action, settings, kind }
 
 const defaults = {
@@ -20,16 +22,27 @@ const defaults = {
   color: { target: 'all', color: '#ff9a3c' },
   mirror: { mode: '4D' },
   dial: { target: 'all', step: 2 },
+  'lines-power': { mode: 'toggle' },
+  'lines-brightness': { mode: 'up', value: 10 },
+  'lines-color': { color: '#ff9a3c' },
+  'lines-scene': { scene: '' },
+  'lines-dial': { step: 2 },
 };
 
 function draw({ action, settings: s, kind }) {
   const state = strips.state(s.target);
+  const sign = s.mode === 'set' ? `${s.value}%` : s.mode === 'up' ? '+' : '−';
   const job = {
     power: () => action.setImage(render.powerKey(s.target, state)),
-    brightness: () => action.setImage(render.brightnessKey(s.target, state, s.mode === 'set' ? `${s.value}%` : s.mode === 'up' ? '+' : '−')),
+    brightness: () => action.setImage(render.brightnessKey(s.target, state, sign)),
     color: () => action.setImage(render.colorKey(s.target, s.color, strips.holds(s.target, s.color))),
     mirror: () => action.setImage(render.mirrorKey(mirroring)),
     dial: () => action.setFeedback(render.dial(s.target, state, strips.list())),
+    'lines-power': () => action.setImage(render.powerKey('lines', lines.state())),
+    'lines-brightness': () => action.setImage(render.brightnessKey('lines', lines.state(), sign)),
+    'lines-color': () => action.setImage(render.colorKey('lines', s.color, lines.online && lines.power && lines.color === s.color)),
+    'lines-scene': () => action.setImage(render.sceneKey(lines.state(), s.scene, lines.online && lines.power && !!s.scene && lines.scene === s.scene)),
+    'lines-dial': () => action.setFeedback(render.linesDial(lines.state(), lines.scene)),
   }[kind]();
   job.catch(e => log.warn(`Tekenen mislukt: ${e.message}`));
 }
@@ -104,6 +117,24 @@ control('dial', {
   },
 });
 
+control('lines-power', { onKeyDown: s => lines.switchPower(s.mode) });
+control('lines-brightness', {
+  onKeyDown: s => (s.mode === 'set'
+    ? lines.setBrightness(Number(s.value))
+    : lines.changeBrightness((s.mode === 'up' ? 1 : -1) * Number(s.value))),
+});
+control('lines-color', { onKeyDown: s => lines.setColor(s.color) });
+control('lines-scene', { onKeyDown: s => lines.setScene(s.scene) });
+control('lines-dial', {
+  onDialRotate: (s, ev) => {
+    const job = lines.changeBrightness(ev.payload.ticks * Number(s.step));
+    drawAll();
+    return job;
+  },
+  onDialDown: () => lines.switchPower(),
+  onTouchTap: () => lines.setScene(),
+});
+
 /** Staat de app open met MCP aan, dan gaat alles via de app en blijft USB met rust. Anders via USB. */
 async function chooseRoute() {
   let next = 'usb';
@@ -122,11 +153,24 @@ async function chooseRoute() {
   drawAll();
 }
 
+const isLines = kind => kind.startsWith('lines-');
+const visible = test => [...shown.values()].some(x => test(x.kind));
+let pollingLines = false;
+async function pollLines() {
+  if (pollingLines || !ready || !lines.paired || !visible(isLines)) return;
+  pollingLines = true;
+  const was = lines.online;
+  try { await lines.refresh(); } catch (e) { if (was) log.warn(e.message); }
+  pollingLines = false;
+  drawAll();
+}
+
 let polling = false;
 let ready = false;
 let wasBusy = false;
 async function poll() {
-  if (polling || !ready || !shown.size) return;
+  void pollLines();
+  if (polling || !ready || !visible(k => !isLines(k))) return;
   polling = true;
   try {
     await chooseRoute();
@@ -139,9 +183,21 @@ async function poll() {
   }
 }
 
-const sendList = () => streamDeck.ui.sendToPropertyInspector({ strips: strips.list(), busy: strips.busy, app: strips === routes.app }).catch(() => {});
-streamDeck.ui.onDidAppear(sendList);
+const sendList = message => streamDeck.ui.sendToPropertyInspector({
+  strips: strips.list(), busy: strips.busy, app: strips === routes.app,
+  lines: { paired: lines.paired, online: lines.online, name: lines.name, scenes: lines.scenes, message },
+}).catch(() => {});
+streamDeck.ui.onDidAppear(async () => {
+  sendList();
+  if (lines.paired) { await lines.refresh().catch(() => {}); sendList(); }
+});
 streamDeck.ui.onSendToPlugin(async ev => {
+  if (ev.payload.pair) {
+    let message;
+    try { await lines.pair(ev.payload.host?.trim()); } catch (e) { message = e.message; }
+    drawAll();
+    return sendList(message);
+  }
   try {
     if (ev.payload.identify) await strips.identify(ev.payload.identify);
     if (ev.payload.swap) strips.swap();
@@ -164,6 +220,10 @@ const make = (source, key) => {
 const makeRoutes = () => {
   routes = { usb: make(usbSource(hid), 'order'), app: make(appSource(desktop), 'appOrder') };
   strips = routes.usb;
+  lines = new Lines(saved.lines, {
+    save: x => { saved = { ...saved, lines: x }; streamDeck.settings.setGlobalSettings(saved).catch(() => {}); },
+    port: Number(process.env.NANOLEAF_LINES_PORT) || undefined,
+  });
 };
 makeRoutes();
 await streamDeck.connect();

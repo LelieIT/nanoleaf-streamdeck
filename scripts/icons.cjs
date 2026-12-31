@@ -10,6 +10,7 @@ const shapes = {
   mirror: `<g ${s}><rect x="3" y="4" width="18" height="12" rx="1.500"/><path d="M9 20h6"/></g>`,
   dial: `<g ${s}><circle cx="12" cy="12" r="8"/><path d="M12 4v5"/></g>`,
 };
+shapes.scene = `<path ${s} d="M12 3l8 4.500v9L12 21l-8-4.500v-9z"/>`;
 shapes.category = shapes.mirror;
 const wrap = (size, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24">${body}</svg>`;
 for (const [name, body] of Object.entries(shapes)) {

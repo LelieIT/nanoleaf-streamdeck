@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { WebSocketServer } from 'ws';
+import { makeLines } from './fake-lines.js';
 const ID = 'com.nanoleafusb.strips';
 
 async function start(name, { env = {}, appOpen }) {
@@ -50,6 +51,7 @@ async function start(name, { env = {}, appOpen }) {
   });
   const until = async (f, what) => { for (let i = 0; i < 100; i++) { if (f()) return; await new Promise(r => setTimeout(r, 50)); } assert.fail(what); };
   const ev = (event, kind, settings = {}, extra = {}, controller = 'Keypad') => ws.send(JSON.stringify({ event, action: `${ID}.${kind}`, context: kind, device: 'd', payload: { controller, settings, coordinates: { column: 0, row: 0 }, isInMultiAction: false, ...extra } }));
+  ev.raw = m => ws.send(JSON.stringify(m));
   const wire = () => (fs.existsSync(hidLog) ? fs.readFileSync(hidLog, 'utf8').trim().split('\n').map(JSON.parse) : []);
   const stop = () => { child.removeAllListeners('exit'); child.kill(); wss.clients.forEach(c => c.terminate()); wss.close(); mcp.closeAllConnections(); mcp.close(); };
   await until(() => got.some(m => m.event === 'registerPlugin'), 'aanmelden');
@@ -104,4 +106,31 @@ test('app open zonder MCP: melden en van strip afblijven', { timeout: 20000 }, a
     await until(() => alerts() === 1, 'waarschuwing');
     assert.deepEqual(wire(), []);
   } finally { stop(); }
+});
+
+test('Lines: koppelen, bedienen en de strips met rust laten', { timeout: 20000 }, async () => {
+  const lamp = await makeLines(); lamp.pairing = true;
+  const { ev, got, wire, until, feedback, alerts, stop } = await start('lines', { appOpen: false, env: { NANOLEAF_LINES_PORT: String(lamp.port) } });
+  try {
+    for (const k of ['lines-power', 'lines-brightness', 'lines-color', 'lines-scene']) ev('willAppear', k);
+    ev('willAppear', 'lines-dial', {}, {}, 'Encoder');
+    await feedback('Koppel eerst');
+    ev('propertyInspectorDidAppear', 'lines-power');
+    await until(() => got.some(m => m.event === 'sendToPropertyInspector' && m.payload.lines), 'lijst voor instellingen');
+    ev.raw({ event: 'sendToPlugin', action: `${ID}.lines-power`, context: 'lines-power', payload: { pair: true, host: '127.0.0.1' } });
+    await until(() => got.some(m => m.event === 'setGlobalSettings' && m.payload.lines?.token), 'sleutel bewaard');
+    await feedback('60%');
+    assert.ok(!got.some(m => m.event === 'sendToPropertyInspector' && JSON.stringify(m).includes('geheim')));
+    ev('dialRotate', 'lines-dial', {}, { ticks: 5, pressed: false }, 'Encoder');
+    await until(() => lamp.brightness === 70, 'draaien');
+    ev('touchTap', 'lines-dial', {}, { hold: false, tapPos: [1, 1] }, 'Encoder');
+    await until(() => lamp.select === 'Vuur & as', 'volgende scene');
+    await feedback('Vuur &#38; as');
+    ev('keyDown', 'lines-color', { color: '#00ff00' });
+    await until(() => lamp.hue === 120, 'kleur');
+    ev('keyDown', 'lines-power', { mode: 'off' });
+    await until(() => lamp.on === false, 'uit');
+    assert.equal(alerts(), 0);
+    assert.ok(!wire().some(l => [2, 7, 9].includes(l[1])));
+  } finally { stop(); lamp.close(); }
 });

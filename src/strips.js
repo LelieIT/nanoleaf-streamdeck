@@ -15,7 +15,7 @@ export class BusyError extends Error {
 }
 
 /** Gedeeld gedrag: opdrachten na elkaar, en snel draaien samenvoegen tot de laatste stand. */
-class Strip {
+export class Strip {
   online = false;
   power = null;
   brightness = null;
