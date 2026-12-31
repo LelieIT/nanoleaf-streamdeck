@@ -3,6 +3,14 @@
 Stream Deck-plugin voor een of meer Nanoleaf PC Screen Mirror Lightstrips (NL82K2) en Nanoleaf Lines, op Windows.
 Vereist Stream Deck 7.1 of nieuwer.
 
+## Installeren
+
+1. [Download de plugin](https://github.com/LelieIT/nanoleaf-streamdeck/raw/main/download/com.nanoleafusb.strips.streamDeckPlugin) (versie 1.3).
+2. Dubbelklik op het bestand en bevestig in de Stream Deck-app.
+3. Sleep een actie uit de groep **Nanoleaf** naar een toets of draaiknop.
+
+Zelf bouwen is niet nodig. Voor de Lines volgt daarna eenmalig koppelen, zie hieronder.
+
 Acties: aan/uit, helderheid, kleur, schermspiegeling en een draaiknop voor de Stream Deck +.
 
 De Lines hebben eigen acties: aan/uit, helderheid, kleur, scène en een draaiknop.
@@ -26,7 +34,7 @@ plugin op deze pc. Krijgt de lamp later een ander adres, dan zoekt de plugin hem
 
 Een vaste kleur werkt alleen met de app dicht.
 
-## Bouwen
+## Zelf bouwen
 
 ```bash
 npm ci
@@ -35,7 +43,7 @@ npm test
 npm run pack
 ```
 
-Het installatiebestand komt in `dist/`. `npm run build` tekent ook de pictogrammen en heeft
+Het installatiebestand komt in `dist/`. Kopieer het bij een nieuwe versie naar `download/`. `npm run build` tekent ook de pictogrammen en heeft
 Playwright nodig; `node scripts/build.mjs` bouwt alleen de code. De tests gebruiken nagebootste strips.
 
 ## Bestanden
